@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منظم المذاكرة الذكي المدعوم بالسحابة</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght=400;500;700&display=swap');
+        body { font-family: 'Tajawal', sans-serif; }
+        .future-day { opacity: 0.4; pointer-events: none; background-color: #f3f4f6; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <div class="bg-slate-900 text-white px-6 py-3 rounded-2xl mb-4 flex flex-wrap justify-between items-center gap-4 shadow-md">
+            <div class="flex items-center gap-2">
+                <span class="text-xl">☁️</span>
+                <span id="cloudStatus" class="text-xs font-bold text-amber-400 bg-amber-400/10 px-2 py-1 rounded">جاري الفحص والربط...</span>
+            </div>
+            <div id="authSection">
+                <button id="loginBtn" onclick="loginWithGoogle()" class="bg-white text-slate-900 hover:bg-slate-100 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow">
+                    تسجيل الدخول بحساب Google لحفظ السحابة
+                </button>
+            </div>
+        </div>
+
+        <header class="bg-indigo-900 text-white p-6 rounded-2xl shadow-xl mb-6">
+            <h1 class="text-3xl font-bold mb-2">📚 منظم المذاكرة اليومي الذكي</h1>
+            <p class="text-indigo-200 text-sm md:text-base">تم ربطه بنجاح مع مشروعك السحابي لحفظ خطتك وتعديلاتك وتزامنها بشكل آمن وتلقائي.</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-xl shadow border border-slate-100 flex flex-col justify-between">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="font-bold text-lg">📅 التنقل والأنماط</span>
+                    <button id="editModeBtn" onclick="toggleEditMode()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold cursor-pointer transition">✏️ وضع التعديل</button>
+                </div>
+                <div class="flex gap-2 justify-between">
+                    <button onclick="changeWeek(-1)" class="bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded-lg text-sm font-semibold cursor-pointer">◀ الأسبوع السابق</button>
+                    <span id="currentWeekLabel" class="font-bold text-indigo-700 flex items-center">الأسبوع 1</span>
+                    <button onclick="changeWeek(1)" class="bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded-lg text-sm font-semibold cursor-pointer">الأسبوع التالي ▶</button>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow border border-slate-100 flex flex-col justify-between">
+                <span class="font-bold text-slate-500 text-sm block mb-1">📊 المهام والإنجاز الحالي</span>
+                <div class="flex justify-between items-baseline mb-2">
+                    <span class="text-3xl font-bold text-slate-800" id="statsTasks">0 / 0</span>
+                    <span class="text-emerald-600 font-bold text-lg" id="statsPercent">0%</span>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                    <div id="progressBar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl shadow border border-slate-100 flex flex-col justify-around">
+                <button onclick="clearCurrentWeekProgress()" class="w-full bg-rose-50 text-rose-600 hover:bg-rose-100 py-2 rounded-lg text-xs font-bold border border-rose-200 cursor-pointer transition mb-2">🗑️ مسح إنجاز الأسبوع الحالي فقط</button>
+                <button onclick="resetEverything()" class="w-full bg-slate-800 text-white hover:bg-slate-900 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">⚠️ إعادة ضبط المصنع (مسح كل شيء)</button>
+            </div>
+        </div>
+
+        <div id="editAlert" class="hidden bg-amber-50 border border-amber-300 text-amber-800 p-3 rounded-xl mb-6 font-medium text-center animate-pulse">
+            ⚠️ أنت الآن في <b>وضع التعديل</b>. يمكنك تغيير فترات المذاكرة، إضافة/حذف المواد، وتعديل هيكل الأيام.
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden mb-6">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr id="tableHeader" class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200"></tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-100">
+                <h3 class="text-lg font-bold text-slate-800 mb-4">📊 جدول توزيع المواد للأسبوع الحالي</h3>
+                <div id="materialsDistribution" class="space-y-3"></div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-md border border-slate-100">
+                <h3 class="text-lg font-bold text-slate-800 mb-4">📘 إدارة قائمة المواد الدراسيّة</h3>
+                <div id="addMaterialBox" class="hidden mb-4 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">➕ مادة جديدة لتضمينها في الأسهم:</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="newMaterialInput" placeholder="اكتب اسم المادة هنا..." class="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none">
+                        <button onclick="createNewMaterial()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg text-sm font-bold cursor-pointer">إضافة</button>
+                    </div>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <span class="text-xs font-bold text-blue-600 block mb-2">📘 المواد النشطة:</span>
+                        <div id="activeMaterialsList" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="noteModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden z-50 flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+                <div class="bg-indigo-900 text-white p-4 font-bold flex justify-between items-center">
+                    <span id="noteModalTitle">📝 محرر الملاحظات</span>
+                    <button onclick="closeNoteModal()" class="text-white/70 text-xl cursor-pointer">&times;</button>
+                </div>
+                <div class="p-4">
+                    <textarea id="noteModalTextarea" rows="5" class="w-full p-3 border border-slate-300 rounded-xl text-sm" placeholder="اكتب ملاحظاتك..."></textarea>
+                    <div class="flex justify-end gap-2 mt-4">
+                        <button onclick="closeNoteModal()" class="px-4 py-2 bg-slate-100 rounded-xl text-sm font-semibold cursor-pointer">إلغاء</button>
+                        <button onclick="saveNoteModal()" class="px-5 py-2 bg-indigo-600 text-white rounded-xl text-sm font-bold cursor-pointer">💾 حفظ</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // تم تحديث الإعدادات هنا بمشروعك الجديد تماماً لتتصل بالسيرفر مباشرة
+        const firebaseConfig = {
+            apiKey: "AIzaSyDlHD1VuswmCabJcj4pYr_0dbDjWwj9F3c",
+            authDomain: "my-study-planner-27c4e.firebaseapp.com",
+            projectId: "my-study-planner-27c4e",
+            storageBucket: "my-study-planner-27c4e.firebasestorage.app",
+            messagingSenderId: "1063580786631",
+            appId: "1:1063580786631:web:638fd8e0b639b2d0b7c3e2",
+            measurementId: "G-S551F05410"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const googleProvider = new GoogleAuthProvider();
+        let currentUser = null;
+
+        window.loginWithGoogle = async function() {
+            try {
+                await signInWithPopup(auth, googleProvider);
+            } catch (error) {
+                console.error("خطأ أثناء تسجيل الدخول:", error);
+                alert("يرجى التأكد من تفعيل خيار Google داخل صفحة Authentication في مشروعك الجديد: " + error.message);
+            }
+        }
+
+        window.logout = async function() {
+            if (auth) {
+                await signOut(auth);
+                window.location.reload();
+            }
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+            const authSection = document.getElementById("authSection");
+            const cloudStatus = document.getElementById("cloudStatus");
+            
+            if (user) {
+                currentUser = user;
+                cloudStatus.innerText = `☁️ متصل بالسحابة: ${user.displayName}`;
+                cloudStatus.className = "text-xs font-bold text-emerald-400 bg-emerald-400/10 px-2 py-1 rounded";
+                
+                authSection.innerHTML = `
+                    <div class="flex items-center gap-3 text-xs">
+                        <img src="${user.photoURL}" class="w-6 h-6 rounded-full border border-slate-700">
+                        <button onclick="logout()" class="bg-rose-600 text-white px-3 py-1 rounded-xl font-bold cursor-pointer hover:bg-rose-700">تسجيل الخروج</button>
+                    </div>
+                `;
+                await loadCloudData(user.uid);
+            } else {
+                currentUser = null;
+                cloudStatus.innerText = "⚠️ حفظ محلي مؤقت (سجل الدخول للمزامنة)";
+                cloudStatus.className = "text-xs font-bold text-amber-400 bg-amber-400/10 px-2 py-1 rounded";
+                loadLocalData();
+            }
+        });
+
+        window.saveToCloud = async function() {
+            if (currentUser) {
+                try {
+                    await setDoc(doc(db, "users_planners", currentUser.uid), {
+                        periods: appState.periods,
+                        daysSpec: appState.daysSpec,
+                        materials: appState.materials,
+                        weeklySchedule: appState.weeklySchedule,
+                        progress: appState.progress,
+                        notes: appState.notes,
+                        updatedAt: new Date().toISOString()
+                    });
+                } catch (e) {
+                    console.error("خطأ في مزامنة السحابة:", e);
+                }
+            }
+        }
+
+        async function loadCloudData(uid) {
+            try {
+                const docSnap = await getDoc(doc(db, "users_planners", uid));
+                if (docSnap.exists()) {
+                    appState = Object.assign(appState, docSnap.data());
+                }
+                refreshUI();
+            } catch (e) {
+                console.error("خطأ في جلب بيانات السحابة:", e);
+            }
+        }
+    </script>
+
+    <script>
+        const defaultDays = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+        const defaultPeriods = [
+            { id: "p1", title: "الصباح", desc: "فترة الصبح - مذاكرة", color: "bg-blue-50 text-blue-900 border-blue-200" },
+            { id: "p2", title: "الظهر", desc: "فترة الظهر - حل مسائل", color: "bg-amber-50 text-amber-900 border-amber-200" },
+            { id: "p3", title: "المساء", desc: "فترة المساء - تحديد أخطاء", color: "bg-purple-50 text-purple-900 border-purple-200" }
+        ];
+        const defaultMaterials = ["-", "كيمياء", "عربي", "رياضيات", "فيزياء", "إسلامية", "أحياء", "دراسات اجتماعية"];
+
+        let appState = {
+            currentWeek: 1, isEditMode: false,
+            periods: [...defaultPeriods], daysSpec: [...defaultDays],
+            materials: [...defaultMaterials], weeklySchedule: {}, progress: {}, notes: {}
+        };
+
+        const adjustedTodayIndex = new Date().getDay(); 
+
+        function loadLocalData() {
+            const saved = localStorage.getItem("study_planner_data_2026");
+            if (saved) { appState = Object.assign(appState, JSON.parse(saved)); }
+            refreshUI();
+        }
+
+        function saveData() {
+            localStorage.setItem("study_planner_data_2026", JSON.stringify(appState));
+            calculateStats(); renderMaterialsManagement(); renderDistributionStats();
+            if (typeof window.saveToCloud === "function") { window.saveToCloud(); }
+        }
+
+        function generateDefaultScheduleForWeek(w) {
+            appState.weeklySchedule[w] = {};
+            appState.daysSpec.forEach((day, index) => {
+                let mat = appState.materials[index % appState.materials.length] || "-";
+                appState.weeklySchedule[w][index] = [mat];
+            });
+        }
+
+        function refreshUI() {
+            if(!appState.weeklySchedule[appState.currentWeek]) generateDefaultScheduleForWeek(appState.currentWeek);
+            renderTable(); calculateStats(); renderMaterialsManagement(); renderDistributionStats();
+        }
+
+        function toggleEditMode() {
+            appState.isEditMode = !appState.isEditMode;
+            const btn = document.getElementById("editModeBtn");
+            const alertBox = document.getElementById("editAlert");
+            if(appState.isEditMode) {
+                btn.innerText = "💾 حفظ والعودة";
+                alertBox.classList.remove("hidden");
+            } else {
+                btn.innerText = "✏️ وضع التعديل";
+                alertBox.classList.add("hidden");
+                saveData();
+            }
+            renderTable();
+        }
+
+        function changeWeek(direction) {
+            appState.currentWeek += direction;
+            if (appState.currentWeek < 1) appState.currentWeek = 4;
+            if (appState.currentWeek > 4) appState.currentWeek = 1;
+            document.getElementById("currentWeekLabel").innerText = `الأسبوع ${appState.currentWeek}`;
+            refreshUI();
+        }
+
+        function renderTable() {
+            const headerRow = document.getElementById("tableHeader");
+            const tableBody = document.getElementById("tableBody");
+            let headerHtml = `<th class="p-4 text-right text-sm w-32">اليوم</th><th class="p-4 text-right text-sm w-52">المواد المقررة</th>`;
+            
+            appState.periods.forEach((p, idx) => {
+                if(appState.isEditMode) {
+                    headerHtml += `<th class="p-4 text-center text-xs border-r"><div class="flex flex-col gap-1 bg-amber-50 p-2 rounded-lg"><input type="text" value="${p.title}" onchange="appState.periods[${idx}].title=this.value" class="w-full text-center text-xs font-bold rounded bg-white"><button onclick="appState.periods.splice(${idx},1);renderTable();" class="text-rose-600 text-[10px]">× حذف</button></div></th>`;
+                } else {
+                    headerHtml += `<th class="p-4 text-center text-sm font-bold"><div>${p.title}</div><div class="text-[11px] text-slate-400 font-normal">${p.desc}</div></th>`;
+                }
+            });
+            headerHtml += appState.isEditMode ? `<th class="p-4 text-center w-24"></th>` : `<th class="p-4 text-center text-sm font-bold w-28">📝 الملاحظات</th>`;
+            headerRow.innerHTML = headerHtml;
+
+            let bodyHtml = "";
+            appState.daysSpec.forEach((dayName, dayIdx) => {
+                let isToday = (appState.currentWeek === 1 && dayIdx === adjustedTodayIndex);
+                let isFuture = (appState.currentWeek > 1) || (appState.currentWeek === 1 && dayIdx > adjustedTodayIndex);
+                let rowClass = !appState.isEditMode && isToday ? "bg-emerald-50/70 border-y-2 border-emerald-300" : (!appState.isEditMode && isFuture ? "future-day" : "");
+                
+                bodyHtml += `<tr class="${rowClass}">`;
+                bodyHtml += `<td class="p-4 font-bold border-b">${dayName}</td>`;
+                
+                let selectedMaterials = appState.weeklySchedule[appState.currentWeek]?.[dayIdx] || ["-"];
+                bodyHtml += `<td class="p-4 border-b">`;
+                if(appState.isEditMode) {
+                    bodyHtml += `<div class="flex flex-col gap-1">`;
+                    selectedMaterials.forEach((m, sIdx) => {
+                        bodyHtml += `<div class="flex items-center justify-between border p-1 rounded bg-white text-xs"><span>${m}</span><div class="flex gap-1"><button onclick="navigateMaterial(${dayIdx},${sIdx},-1)">◀</button><button onclick="navigateMaterial(${dayIdx},${sIdx},1)">▶</button></div></div>`;
+                    });
+                    bodyHtml += `</div>`;
+                } else {
+                    bodyHtml += selectedMaterials.filter(m => m !== "-").join(" , ") || '<span class="text-slate-400 italic">راحة</span>';
+                }
+                bodyHtml += `</td>`;
+
+                appState.periods.forEach((p) => {
+                    let progressKey = `${appState.currentWeek}-${dayIdx}-${p.id}`;
+                    let isDone = appState.progress[progressKey] === true;
+                    let cellColor = isDone ? "bg-emerald-500 text-white" : p.color;
+                    bodyHtml += `<td class="p-2 border-b"><button onclick="toggleProgress('${progressKey}')" class="w-full py-2 px-1 rounded-xl text-xs font-bold border ${cellColor}">${isDone ? '✓ تم' : p.title}</button></td>`;
+                });
+
+                bodyHtml += `<td class="p-2 text-center border-b"><button onclick="openNoteModal('${appState.currentWeek}-${dayIdx}','${dayName}')" class="px-2 py-1 bg-slate-100 rounded text-xs">📝</button></td></tr>`;
+            });
+            tableBody.innerHTML = bodyHtml;
+        }
+
+        function toggleProgress(key) { appState.progress[key] = !appState.progress[key]; saveData(); renderTable(); }
+        function navigateMaterial(dayIdx, slotIdx, dir) {
+            let selected = appState.weeklySchedule[appState.currentWeek][dayIdx];
+            let activeMats = appState.materials;
+            let cIdx = activeMats.indexOf(selected[slotIdx]);
+            let nIdx = (cIdx + dir + activeMats.length) % activeMats.length;
+            selected[slotIdx] = activeMats[nIdx]; saveData(); renderTable();
+        }
+
+        function createNewMaterial() {
+            let name = document.getElementById("newMaterialInput").value.trim();
+            if(name && !appState.materials.includes(name)) { appState.materials.push(name); saveData(); }
+        }
+
+        function renderMaterialsManagement() {
+            let activeHtml = "";
+            appState.materials.forEach(m => { activeHtml += `<span class="bg-slate-100 px-2 py-1 rounded text-xs">${m}</span>`; });
+            document.getElementById("activeMaterialsList").innerHTML = activeHtml;
+        }
+
+        function calculateStats() {
+            let total = 0, done = 0;
+            appState.daysSpec.forEach((d, dIdx) => {
+                let isFuture = (appState.currentWeek > 1) || (appState.currentWeek === 1 && dIdx > adjustedTodayIndex);
+                if(!isFuture) appState.periods.forEach(p => { total++; if(appState.progress[`${appState.currentWeek}-${dIdx}-${p.id}`]) done++; });
+            });
+            let p = total > 0 ? Math.round((done/total)*100) : 0;
+            document.getElementById("statsTasks").innerText = `${done} / ${total}`;
+            document.getElementById("statsPercent").innerText = `${p}%`;
+            document.getElementById("progressBar").style.width = `${p}%`;
+        }
+
+        function renderDistributionStats() {
+            document.getElementById("materialsDistribution").innerHTML = `<p class="text-xs text-slate-400 italic">يتم تحديث المواد تلقائياً.</p>`;
+        }
+
+        let activeNoteKey = null;
+        function openNoteModal(key, dayName) { activeNoteKey = key; document.getElementById("noteModalTextarea").value = appState.notes[key] || ""; document.getElementById("noteModal").classList.remove("hidden"); }
+        function closeNoteModal() { document.getElementById("noteModal").classList.add("hidden"); }
+        function saveNoteModal() { if(activeNoteKey) { appState.notes[activeNoteKey] = document.getElementById("noteModalTextarea").value; saveData(); renderTable(); closeNoteModal(); } }
+        function clearCurrentWeekProgress() { appState.progress = {}; saveData(); renderTable(); }
+        function resetEverything() { localStorage.clear(); window.location.reload(); }
+
+        window.onload = function() { loadLocalData(); };
+    </script>
+</body>
+</html>
